@@ -1,7 +1,9 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -205,3 +207,47 @@ async def test_batch_failed_and_cancelled_jobs_never_show_previous_version_outpu
             len(record.outputs) == 1
             for record in (await run_transaction(database, snapshot)).records
         )
+
+
+async def test_keyed_group_replay_and_new_runs_keep_exact_history(database: AsyncEngine) -> None:
+    await run_transaction(database, ingest, synthetic_inputs("selection", 2))
+    while await process_one(database):
+        pass
+    ids = [row.id for row in (await run_transaction(database, snapshot)).records]
+    key = str(uuid4())
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app(database)),
+        base_url="http://test",
+        headers=await owner_headers(database),
+    ) as client:
+
+        async def submit(identity: str, selection: list[str]) -> Response:
+            return await client.post(
+                "/api/backfills", json={"identity": identity, "record_ids": selection}
+            )
+
+        first, replay = await asyncio.gather(submit(key, ids), submit(key, ids[::-1]))
+        assert first.status_code == replay.status_code == 200
+        assert first.json() == replay.json()
+        first_path = "/api/backfills/" + first.json()["id"]
+        assert (await submit(key, ids[:1])).status_code == 409
+        assert (await submit(str(uuid4()), ids)).status_code == 409
+        while await process_one(database):
+            pass
+        previous = (await client.get(first_path)).json()
+        assert previous["batch"]["completed"] == 2
+
+        # A conflicting active record rolls back the whole selection.
+        active = await submit(str(uuid4()), ids[1:])
+        assert active.status_code == 200
+        assert (await submit(str(uuid4()), ids)).status_code == 409
+        new_key = str(uuid4())
+        second = await submit(new_key, ids[:1])
+        assert second.status_code == 200 and second.json() != first.json()
+        while await process_one(database):
+            pass
+        assert (await submit(new_key, ids[:1])).json() == second.json()
+        assert (await client.get(first_path)).json() == previous
+        result = (await client.get("/api/backfills/" + second.json()["id"])).json()
+        assert result["batch"]["completed"] == 1
+        assert result["items"][0]["job"]["run"] == result["items"][0]["output"]["run"] == 3

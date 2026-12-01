@@ -29,6 +29,20 @@ The prompt defines intent precedence and topic boundaries explicitly. It treats 
 
 For the bounded command and its scope, see [testing](testing.md#real-ai). Use the [browser verification procedure](testing.md#real-ai) to check persistence through the API and worker.
 
+## A fresh set of messages
+
+On December 1, three [new cases and review criteria](../backend/evaluation/review-cases.json) were fixed before making one OpenRouter request per message with the existing prompt and validator. The [saved responses](../backend/evaluation/review-run.json) include the instructions, timing, token counts, labels and quotes. None of the three messages was used to tune this prompt.
+
+| Message | What the reviewer would see |
+| --- | --- |
+| Project code on receipts | The summary correctly describes the requested change and the manual lookup. The model chose `usability` over the expected `billing`. Filtering by billing would hide this request about invoice PDFs. |
+| Keyboard shortcuts | The shortcut and the benefit for a braille keyboard user are both preserved. The phrase “more efficiently” goes beyond the evidence. The customer reported getting through the shift with one device and supplied no timing comparison. |
+| Temporarily blank handover note | The summary correctly says the note returned after refresh. It also suggests a synchronization problem. The customer mentioned an uncertain connection and supplied no evidence about synchronization. |
+
+All three passed the schema, source-quote and intent checks. Two received the expected topic. The last two examples passed every automated check yet still needed someone to read the summary against the source. These observations come from an AI-assisted reading of the outputs. The small sample measures neither accuracy across customers nor the time a reviewer saves.
+
+To repeat this run, use the command below with `--cases evaluation/review-cases.json` and a new output file.
+
 ## Run a bounded evaluation
 
 With the OpenRouter key and live settings configured for the backend:

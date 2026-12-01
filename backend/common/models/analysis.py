@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,11 +22,18 @@ from common.schemas.common import Config, Status
 
 class AnalysisBatch(Base):
     __tablename__ = "backfills"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "request_identity", name="uq_batch_request"),
+    )
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspace_state.id"), nullable=False)
     config: Mapped[Config] = mapped_column(String, nullable=False)
+    request_identity: Mapped[str | None] = mapped_column(String)
     record_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    job_ids: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::json")
+    )
     watermark: Mapped[int] = mapped_column(Integer, nullable=False)
     cancelled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
@@ -55,11 +63,11 @@ class AnalysisJob(Base):
 
 
 Index(
-    "uq_job_legacy_config",
+    "uq_live_job_config",
     AnalysisJob.record_id,
     AnalysisJob.config,
     unique=True,
-    postgresql_where=AnalysisJob.origin != "analysis",
+    postgresql_where=AnalysisJob.origin == "live",
 )
 
 

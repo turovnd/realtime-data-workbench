@@ -1,8 +1,6 @@
 # Feedback Desk
 
-Customer messages mix problems, requests, workarounds and background details. Before a product review, someone has to read them, identify what matters and preserve enough context to avoid a misleading conclusion.
-
-Feedback Desk turns a long message into a short takeaway, a topic and an intent, backed by quotes from the original. A reviewer can compare both side by side and inspect previous analyses.
+A product reviewer has a long customer message and a short slot in the review meeting. Feedback Desk extracts what happened, how it affected the customer and which words support that reading. The reviewer can compare the result with the original and copy the takeaway with its quotes into meeting notes.
 
 **[Try the demo](https://turovnd-feedback-desk.vercel.app)** · [Swagger](https://turovnd-feedback-desk.vercel.app/docs) · [Architecture](docs/architecture.md)
 
@@ -11,11 +9,15 @@ Feedback Desk turns a long message into a short takeaway, a topic and an intent,
 1. Choose **Try the demo** to open your own workspace with 24 detailed customer messages.
 2. Open a message. Compare the original with its prepared sample takeaway: what happened, who is affected and what workaround they use.
 3. Choose **Analyze with AI** to analyze that message through OpenRouter, or use **Try an example** to edit and submit your own.
-4. Check the summary against the supporting quotes. **Activity** preserves the result and status of every run.
+4. Check the summary against the supporting quotes and choose **Copy takeaway**. The note includes the feedback number, analysis source and exact quotes. **Activity** keeps earlier runs available.
 
-For example, a customer describes a failed monthly export, working weekly exports and manual merging. The useful takeaway is that **monthly exports fail, the workaround costs 30 minutes, and Monday’s finance report is at risk**. The summary is shorter; the original and quotes let the reviewer check it.
+![A customer's message about empty email reports alongside the OpenRouter summary and three source quotes.](docs/images/feedback-analysis.jpg)
 
-Prepared examples are labelled **Sample analysis**. Opening a demo makes no model calls. New submissions and explicit AI analysis use OpenRouter; provider failures remain visible and never become sample results.
+In this recorded demo, the dashboard still has the data. The failure affects the emailed report. A screenshot restores the chart for the meeting but loses the link to the underlying records.
+
+Prepared examples carry the **Sample analysis** label and are available as soon as the workspace opens. **Analyze with AI** and new feedback submissions use OpenRouter. If a live request fails, its status and earlier results stay visible.
+
+On three fresh messages, the model quoted the customer accurately in all three. Two summaries still added unsupported implications. The [evaluation report](docs/ai-evaluation.md) includes the messages, expected labels and unedited outputs.
 
 ## Scope
 
@@ -33,7 +35,7 @@ The MVP supports feedback review. It does not ingest a real customer inbox, deci
 - **History is retained.** Reanalysis creates a new run. Retrying an uncertain submission with the same identity does not create a duplicate run.
 - **Polling keeps the MVP simple.** Updates are periodic. Saved cursor views keep new arrivals from shifting a list while someone is reviewing it.
 
-External model calls can repeat after an interrupted attempt; exactly-once billing is not guaranteed. Missed queue publication is repaired by a scheduled scan, so this recovery path can take roughly 30 minutes. See [architecture](docs/architecture.md) and [AI evaluation](docs/ai-evaluation.md).
+External model calls can repeat after an interrupted attempt; exactly-once billing is not guaranteed. Missed queue publication is repaired by a scheduled scan, so this recovery path can take roughly 30 minutes. See [architecture](docs/architecture.md) for the processing limits.
 
 ## Run locally
 

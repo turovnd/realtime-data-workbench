@@ -11,6 +11,15 @@ from common.repositories.jobs import enqueue
 from common.schemas.feedback import FeedbackInput
 
 
+def check_capacity(workspace_count: int, total_count: int, additional: int) -> None:
+    if total_count + additional > 5000:
+        raise ConflictError(
+            "Global demo record capacity reached; try after expired sessions are cleaned up"
+        )
+    if workspace_count + additional > 500:
+        raise ConflictError("This bounded demo workspace is full (500 records)")
+
+
 def ingest(
     session: Session,
     inputs: list[FeedbackInput],
@@ -26,12 +35,7 @@ def ingest(
             if previous.text != value.text or previous.channel != value.channel:
                 raise ConflictError("An input identity cannot be reused with different content")
             continue
-        if global_size + inserted >= 5000:
-            raise ConflictError(
-                "Global demo record capacity reached; try after expired sessions are cleaned up"
-            )
-        if size + inserted >= 500:
-            raise ConflictError("This bounded demo workspace is full (500 records)")
+        check_capacity(size, global_size, inserted + 1)
         record_id = str(uuid4())
         inserted += 1
         insert_input(session, workspace_id, record_id, size + inserted, value)

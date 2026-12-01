@@ -21,10 +21,12 @@ def selected_records(session: Session, workspace_id: str, ids: list[str]) -> lis
     )
 
 
-def existing_jobs(session: Session, ids: list[str], config: Config) -> list[AnalysisJob]:
+def configuration_jobs(session: Session, ids: list[str], config: Config) -> list[AnalysisJob]:
     return (
         session.query(AnalysisJob)
+        .outerjoin(AnalysisBatch, AnalysisBatch.id == AnalysisJob.batch_id)
         .filter(
+            AnalysisBatch.request_identity.is_(None),
             AnalysisJob.record_id.in_(ids),
             AnalysisJob.config == config,
             AnalysisJob.origin != "analysis",
@@ -33,23 +35,13 @@ def existing_jobs(session: Session, ids: list[str], config: Config) -> list[Anal
     )
 
 
-def insert_backfill(
-    session: Session,
-    workspace_id: str,
-    batch_id: str,
-    ids: list[str],
-    config: Config,
-    watermark: int,
-) -> None:
-    session.add(
-        AnalysisBatch(
-            id=batch_id,
-            workspace_id=workspace_id,
-            config=config,
-            record_ids=ids,
-            watermark=watermark,
-            cancelled=False,
+def find_request(session: Session, workspace_id: str, identity: str) -> AnalysisBatch | None:
+    return (
+        session.query(AnalysisBatch)
+        .filter(
+            AnalysisBatch.workspace_id == workspace_id, AnalysisBatch.request_identity == identity
         )
+        .one_or_none()
     )
 
 
@@ -84,18 +76,12 @@ def cancel_unfinished(session: Session, workspace_id: str, batch_id: str) -> Non
 class StoredBatch:
     view: BatchView
     record_ids: list[str]
+    job_ids: list[str]
 
 
 def batch_view(batch: AnalysisBatch, jobs: Sequence[AnalysisJob]) -> BatchView:
-    selected = set(batch.record_ids)
-    progress = [
-        job.status
-        for job in jobs
-        if job.workspace_id == batch.workspace_id
-        and job.record_id in selected
-        and job.config == batch.config
-        and job.origin != "analysis"
-    ]
+    job_ids = set(batch.job_ids)
+    progress = [job.status for job in jobs if job.id in job_ids]
     return BatchView(
         id=batch.id,
         config=batch.config,
@@ -119,17 +105,17 @@ def get_backfill(session: Session, workspace_id: str, batch_id: str) -> StoredBa
         session.query(AnalysisJob)
         .filter(
             AnalysisJob.workspace_id == workspace_id,
-            AnalysisJob.record_id.in_(batch.record_ids),
-            AnalysisJob.config == batch.config,
-            AnalysisJob.origin != "analysis",
+            AnalysisJob.id.in_(batch.job_ids),
         )
         .all()
     )
-    return StoredBatch(view=batch_view(batch, jobs), record_ids=batch.record_ids)
+    return StoredBatch(
+        view=batch_view(batch, jobs), record_ids=batch.record_ids, job_ids=batch.job_ids
+    )
 
 
 def batch_items(
-    session: Session, workspace_id: str, ids: list[str], config: Config
+    session: Session, workspace_id: str, ids: list[str], job_ids: list[str]
 ) -> list[BatchItem]:
     """Read exact historical batch results without a recent-history window."""
     if len(ids) > 50:
@@ -141,8 +127,7 @@ def batch_items(
             and_(
                 AnalysisJob.record_id == Feedback.id,
                 AnalysisJob.workspace_id == workspace_id,
-                AnalysisJob.config == config,
-                AnalysisJob.origin != "analysis",
+                AnalysisJob.id.in_(job_ids),
             ),
         )
         .outerjoin(

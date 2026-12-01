@@ -39,4 +39,6 @@ No continuously running hosted worker is needed. Idle database suspension reduce
 
 `/health` checks API/database readiness, not model availability or worker progress. Diagnose processing through persisted jobs and private subscriber logs; never log credentials or full provider response bodies.
 
+Apply revision 0003 before promoting the new API. The migration records the exact jobs used by existing groups. Groups created by the previous API during rollout save their job IDs at transaction commit. Once a new keyed group is admitted, retain that revision and use the new API for historical reads.
+
 A code rollback does not roll back the schema or accepted feedback. Queued messages may still target an earlier deployment, so keep transitions compatible and prefer a compatible forward fix after new writes. Restore backups into a separate database and verify them before changing traffic. Never run old and new databases as independent writable production copies.

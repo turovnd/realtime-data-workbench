@@ -15,8 +15,11 @@ from common.db import migration_config
 from common.infrastructure.database import run_transaction
 from common.infrastructure.deterministic import generate_demo
 from common.logic.analysis import start_analysis
+from common.logic.backfill_details import backfill_page
+from common.logic.backfills import start_backfill
 from common.repositories.inspection import snapshot
 from common.schemas.analysis import AnalysisInput
+from common.schemas.backfills import BackfillInput
 from modules.worker.processing import process_one
 
 pytestmark = pytest.mark.integration
@@ -151,7 +154,7 @@ async def test_fresh_upgrade_check_and_safe_empty_downgrade(
     migration_database: AsyncEngine,
 ) -> None:
     await upgrade(migration_database)
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
     async with migration_database.begin() as connection:
         await connection.run_sync(lambda sync: command.check(migration_config(sync)))
     await upgrade(migration_database)
@@ -160,7 +163,7 @@ async def test_fresh_upgrade_check_and_safe_empty_downgrade(
     await downgrade(migration_database, "base")
     assert await current_revision(migration_database) is None
     await upgrade(migration_database)
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
 
 
 @pytest.mark.parametrize("unversioned", [False, True])
@@ -217,7 +220,7 @@ async def test_legacy_history_survives_upgrade_and_next_run(
     await assert_immutable(migration_database)
     with pytest.raises(RuntimeError, match="Cannot downgrade"):
         await downgrade(migration_database, "0001")
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
     assert len((await run_transaction(migration_database, snapshot)).records[0].outputs) == 3
 
 
@@ -227,7 +230,7 @@ async def test_current_unversioned_adoption_preserves_all_rows(
 ) -> None:
     await upgrade(migration_database, "0001")
     await seed_legacy(migration_database)
-    await upgrade(migration_database)
+    await upgrade(migration_database, "0002")
     if standalone_indexes:
         async with migration_database.begin() as connection:
             for table, name, columns in (
@@ -242,7 +245,7 @@ async def test_current_unversioned_adoption_preserves_all_rows(
     with pytest.raises(RuntimeError, match="explicit validated adoption"):
         await upgrade(migration_database)
     await upgrade(migration_database, adopt=True)
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
     assert await stored_rows(migration_database) == before
     await assert_immutable(migration_database)
     async with migration_database.begin() as connection:
@@ -257,7 +260,7 @@ async def test_current_unversioned_adoption_preserves_all_rows(
 async def test_adoption_rejects_drift_without_stamping(
     migration_database: AsyncEngine, change: str
 ) -> None:
-    await upgrade(migration_database)
+    await upgrade(migration_database, "0002")
     await remove_version(migration_database)
     async with migration_database.begin() as connection:
         if change == "partial":
@@ -323,4 +326,73 @@ async def test_migration_command_uses_the_direct_url_instead_of_runtime_pool(
     monkeypatch.setenv("WORKBENCH_DATABASE_URL", "postgresql://unreachable.invalid/runtime")
     monkeypatch.setenv("WORKBENCH_MIGRATION_DATABASE_URL", direct_url)
     await asyncio.to_thread(command.upgrade, migration_config(), "head")
-    assert await current_revision(database) == "0002"
+    assert await current_revision(database) == "0003"
+
+
+async def test_upgrade_preserves_jobs_reused_across_existing_groups(
+    migration_database: AsyncEngine,
+) -> None:
+    await upgrade(migration_database, "0001")
+    await seed_legacy(migration_database)
+    await upgrade(migration_database, "0002")
+    async with migration_database.begin() as conn:
+        for batch_id in ("owner", "later"):
+            await conn.execute(
+                text("""
+                INSERT INTO backfills(id, workspace_id, config, record_ids, watermark, cancelled)
+                VALUES (:id, 'test', 'v2', '["record"]', 1, false)
+            """),
+                {"id": batch_id},
+            )
+        await conn.execute(text("UPDATE jobs SET batch_id = 'owner' WHERE config = 'v2'"))
+
+    await upgrade(migration_database)
+    async with migration_database.connect() as conn:
+        mapped = list(await conn.scalars(text("SELECT job_ids FROM backfills ORDER BY id")))
+        original = await conn.scalar(text("SELECT id FROM jobs WHERE config = 'v2'"))
+    assert mapped == [[original], [original]]
+
+
+async def test_old_writer_commits_after_migration_before_new_api_takes_over(
+    migration_database: AsyncEngine,
+) -> None:
+    await upgrade(migration_database, "0001")
+    await seed_legacy(migration_database)
+    await upgrade(migration_database)
+
+    async with migration_database.begin() as conn:
+        # The old writer first inserts the group, then jobs for records needing work.
+        # "record" already has a v2 job in the fixture; the new group reuses it.
+        await conn.execute(
+            text("""
+            INSERT INTO feedback(id, workspace_id, identity, sequence, text, channel, ingested_at)
+            VALUES ('second', 'test', 'second', 2, 'The monthly export failed.', 'Support', now())
+        """)
+        )
+        await conn.execute(
+            text("""
+            INSERT INTO backfills(id, workspace_id, config, record_ids, watermark, cancelled)
+            VALUES ('rolling', 'test', 'v2', '["record", "second"]', 2, false)
+        """)
+        )
+        await conn.execute(
+            text("""
+            INSERT INTO jobs(id, workspace_id, record_id, config, run, origin, provider,
+                             batch_id, status, attempts, fence, available_at)
+            VALUES ('second-job', 'test', 'second', 'v2', 1, 'backfill', 'deterministic-rules/1',
+                    'rolling', 'queued', 0, 0, now())
+        """)
+        )
+    assert await process_one(migration_database)
+    original = await run_transaction(migration_database, backfill_page, "test", "rolling")
+    assert original.batch.completed == 2
+    assert {item.job.id for item in original.items if item.job} == {"job-v2", "second-job"}
+
+    request = BackfillInput(identity=uuid4(), record_ids=["record", "second"])
+    group = await run_transaction(migration_database, start_backfill, request)
+    assert await process_one(migration_database)
+    assert await process_one(migration_database)
+    current = await run_transaction(migration_database, backfill_page, "test", group)
+    assert current.batch.completed == 2
+    assert {item.job.run for item in current.items if item.job} == {2, 3}
+    assert await run_transaction(migration_database, backfill_page, "test", "rolling") == original

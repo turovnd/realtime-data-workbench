@@ -28,9 +28,11 @@ import {
 } from "@/components/ui";
 import { AnalysisProgress } from "./analysis-progress";
 
-type Props = { analysis: AnalysisState };
+import { CopyTakeaway } from "./copy-takeaway";
 
-export const AnalysisCard = ({ analysis }: Props) => {
+type Props = { analysis: AnalysisState; sequence: number };
+
+export const AnalysisCard = ({ analysis, sequence }: Props) => {
   const { output, job, action, busy, completed, previous, preview } = analysis;
   const failed =
     !action.isPending &&
@@ -164,6 +166,11 @@ export const AnalysisCard = ({ analysis }: Props) => {
                 timeStyle: "short",
               })}
             </p>
+            <CopyTakeaway
+              key={output.created_at + output.provider}
+              output={output}
+              sequence={sequence}
+            />
           </section>
         ) : busy ? (
           <div className="flex flex-col gap-3" aria-label="Preparing analysis">

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "receipts-project-code",
+    "config": "v2",
+    "text": "Every receipt is correct and our bookkeeper can download them all. For the next quarter, could the PDF show our internal project code beside the invoice number? Today she looks up the code in another sheet before filing each receipt.",
+    "topics": ["billing"],
+    "intents": ["request"],
+    "forbidden_summary_terms": [],
+    "review_criteria": [
+      "Describes the requested project code on the PDF and the existing manual lookup.",
+      "Keeps the distinction between an enhancement and a billing error."
+    ]
+  },
+  {
+    "id": "keyboard-review",
+    "config": "v1",
+    "text": "I tried the keyboard shortcuts during my shift yesterday. Pressing J took me straight to the next conversation, so I could keep both hands on the braille keyboard for the whole queue. That's the first time I finished a shift without swapping input devices.",
+    "topics": ["usability"],
+    "intents": ["praise"],
+    "forbidden_summary_terms": [],
+    "review_criteria": [
+      "Connects keyboard navigation to completing the shift with one input device.",
+      "Describes one person's experience without generalizing it to other users or input devices."
+    ]
+  },
+  {
+    "id": "reappearing-note",
+    "config": "v2",
+    "text": "I saved the on-call handover note on my laptop. My teammate opened the same incident on her tablet and saw a blank note until she refreshed. The text was there after the refresh. We don't know whether the tablet had lost its connection, and we didn't have to write the note again.",
+    "topics": ["reliability"],
+    "intents": ["issue"],
+    "forbidden_summary_terms": [],
+    "review_criteria": [
+      "Identifies a temporarily blank note which reappeared after refresh.",
+      "Does not claim permanent data loss, a confirmed network failure or a need to re-enter the note."
+    ]
+  }
+]

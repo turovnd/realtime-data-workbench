@@ -121,8 +121,12 @@ async def test_live_workspace_keeps_seeded_examples_free_but_analyzes_new_feedba
             assert len(jobs) == 24
             assert {job.provider for job in jobs} == {"deterministic-rules/1"}
 
-        for _ in range(24):
-            assert await process_one(database)
+        feed = (await client.get("/api/feedback?limit=50")).json()
+        assert len(feed["records"]) == 24
+        for row in feed["records"]:
+            assert row["jobs"][0]["status"] == "succeeded"
+            assert all(quote in row["text"] for quote in row["outputs"][0]["evidence"])
+
         assert not await process_one(database)
         async with session_scope(database) as session:
             assert await session.scalar(select(func.count()).select_from(ProviderUsage)) == 0

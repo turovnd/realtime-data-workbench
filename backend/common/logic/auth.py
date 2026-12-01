@@ -4,12 +4,15 @@ import secrets
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.orm import Session
 
 from common.infrastructure.database import run_transaction
 from common.logic.errors import AuthenticationError
-from common.logic.ingestion import ingest
-from common.logic.synthetic import synthetic_inputs
+from common.logic.ingestion import check_capacity
+from common.logic.synthetic import SAMPLES
 from common.repositories.accounts import account_session, create_account, find_account
+from common.repositories.demo import save_examples
+from common.repositories.ingestion import record_counts
 from common.repositories.sessions import create_session, identity
 from common.schemas.auth import Credentials, SessionResult
 
@@ -41,15 +44,12 @@ async def login(engine: AsyncEngine, credentials: Credentials) -> SessionResult:
     return await run_transaction(engine, account_session, account)
 
 
-async def create_demo(engine: AsyncEngine) -> SessionResult:
-    token = await run_transaction(engine, create_session)
-    person = await run_transaction(engine, identity, token)
+def create_demo(session: Session) -> SessionResult:
+    token = create_session(session)
+    person = identity(session, token)
     assert person is not None
 
-    # Initial demo jobs remain deterministic even when live tests are configured.
-    await run_transaction(engine, ingest, synthetic_inputs("welcome-1", 12), person.workspace_id)
-    await run_transaction(
-        engine, ingest, synthetic_inputs("welcome-2", 12, offset=12), person.workspace_id
-    )
-
+    own, total = record_counts(session, person.workspace_id)
+    check_capacity(own, total, len(SAMPLES))
+    save_examples(session, person.workspace_id, SAMPLES)
     return SessionResult(**person.model_dump(), token=token)

@@ -9,6 +9,7 @@ import type {
 export type AnalysisSelection = {
   ids: string[];
   config: ConfigVersion;
+  identity: string;
   token: string | undefined;
 };
 
@@ -34,7 +35,7 @@ export const createFeedbackActions = ({
       throw new Error("Reconnect before changing the workspace.");
     }
 
-    await adapter.backfill(selection.ids, selection.config);
+    await adapter.backfill(selection.ids, selection.config, selection.identity);
   };
 
   return { analyzeSelection };

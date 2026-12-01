@@ -70,6 +70,11 @@ export interface BackfillCreated {
 /** BackfillInput */
 export interface BackfillInput {
   /**
+   * Identity
+   * Reuse this key to replay a group analysis request
+   */
+  identity?: string | null;
+  /**
    * Record Ids
    * @maxItems 100
    * @minItems 1
@@ -846,7 +851,7 @@ export class Api<
 > extends HttpClient<SecurityDataType> {
   api = {
     /**
-     * @description Creates a temporary workspace and a revocable 24-hour bearer token. Seeds 24 synthetic records with deterministic jobs, even when live provider tests are configured. Limited to 20 auth requests per IP per 15 minutes. Send an empty JSON object.
+     * @description Creates a temporary workspace and a revocable 24-hour bearer token. Seeds 24 synthetic records with prepared examples. No provider calls are made. Limited to 20 auth requests per IP per 15 minutes. Send an empty JSON object.
      *
      * @tags Authentication
      * @name CreateDemoSession
@@ -1082,7 +1087,7 @@ export class Api<
       }),
 
     /**
-     * @description Pages the persisted fixed selection in descending source sequence with SQL keyset pagination. Membership never expands with new arrivals. Each item shows its original non-analysis target-configuration job and only that job's output; later individual analyses are excluded. A selection may reuse an already completed target version. Progress and job states may refresh. Missing and foreign-workspace batches both return 404. Signed cursors are bound to this workspace and batch for ten minutes, sharing the twenty-view workspace limit with feedback views. Reading does not enqueue work or call a provider.
+     * @description Pages the persisted fixed selection in descending source sequence with SQL keyset pagination. Membership never expands with new arrivals. Each item shows the job saved for that run and its exact output. Progress and job states may refresh. Missing and foreign-workspace batches both return 404. Signed cursors are bound to this workspace and batch for ten minutes, sharing the twenty-view workspace limit with feedback views. Reading does not enqueue work or call a provider.
      *
      * @tags Backfills and recovery
      * @name GetBackfill
@@ -1104,11 +1109,11 @@ export class Api<
       }),
 
     /**
-     * @description Freezes up to 100 record IDs belonging to this workspace and enqueues the missing target versions atomically. Input and previous outputs stay unchanged. The unique (record, config) operation is idempotent; existing unfinished work must be retried or cancelled, not duplicated. Progress is available in /api/status.
+     * @description Submit up to 100 workspace record IDs with a request identity (UUID). Each new identity starts one fresh analysis per record. Replay the same identity and selection to recover the original batch. Active records reject the whole request. Omitting identity retains the one-time configuration backfill behavior.
      *
      * @tags Backfills and recovery
      * @name CreateBackfill
-     * @summary Reprocess a fixed selection with another configuration
+     * @summary Analyze a group of selected feedback messages
      * @request POST:/api/backfills
      * @secure
      */

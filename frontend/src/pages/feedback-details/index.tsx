@@ -125,7 +125,7 @@ const Details = ({ id }: { id: string }) => {
       )}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <FeedbackCard record={record} />
-        <AnalysisCard analysis={analysis} />
+        <AnalysisCard analysis={analysis} sequence={record.sequence} />
       </div>
       <Button asChild variant="outline" size="sm" className="self-start">
         <Link to={Path.Activity}>

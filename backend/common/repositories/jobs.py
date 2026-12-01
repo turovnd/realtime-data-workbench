@@ -48,7 +48,7 @@ def enqueue(
     workspace_id: str = "test",
     provider: str = "deterministic-rules/1",
     request_identity: str | None = None,
-) -> None:
+) -> str:
     latest = (
         session.query(func.max(AnalysisJob.run)).filter(AnalysisJob.record_id == record_id).scalar()
     )
@@ -60,9 +60,10 @@ def enqueue(
     )
     if active:
         raise ConflictError("Analysis is already in progress for this feedback")
+    job_id = str(uuid4())
     session.add(
         AnalysisJob(
-            id=str(uuid4()),
+            id=job_id,
             workspace_id=workspace_id,
             record_id=record_id,
             config=config,
@@ -78,6 +79,7 @@ def enqueue(
             error=None,
         )
     )
+    return job_id
 
 
 def expire_exhausted(session: Session, now: datetime) -> None:

@@ -37,13 +37,12 @@ def feed_status(session: Session, workspace_id: str, provider: str) -> FeedStatu
         .limit(10)
         .all()
     )
-    selected_ids = {record_id for batch in batches for record_id in batch.record_ids}
+    job_ids = {job_id for batch in batches for job_id in batch.job_ids}
     jobs = (
         session.query(AnalysisJob)
         .filter(
             AnalysisJob.workspace_id == workspace_id,
-            AnalysisJob.record_id.in_(selected_ids),
-            AnalysisJob.origin != "analysis",
+            AnalysisJob.id.in_(job_ids),
         )
         .all()
     )

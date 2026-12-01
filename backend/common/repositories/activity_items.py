@@ -58,13 +58,12 @@ def hydrate_activity(
             .filter(AnalysisBatch.workspace_id == workspace_id, AnalysisBatch.id.in_(batch_ids))
             .all()
         )
-        selected_ids = {record_id for batch in batches for record_id in batch.record_ids}
+        batch_job_ids = {job_id for batch in batches for job_id in batch.job_ids}
         jobs = (
             session.query(AnalysisJob)
             .filter(
                 AnalysisJob.workspace_id == workspace_id,
-                AnalysisJob.record_id.in_(selected_ids),
-                AnalysisJob.origin != "analysis",
+                AnalysisJob.id.in_(batch_job_ids),
             )
             .all()
         )

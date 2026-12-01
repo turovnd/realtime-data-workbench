@@ -110,3 +110,24 @@ test("switching account mode clears the password and stale server error", async 
     page.getByRole("button", { name: "Create account", exact: true })
   ).toBeVisible();
 });
+
+test("recovering from a demo connection failure opens a real workspace on retry", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/demo", route => route.abort("failed"), {
+    times: 1,
+  });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Check your connection and try again.");
+  await alert.getByRole("button", { name: "Try again" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Feedback", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open feedback 24", exact: true })
+  ).toBeVisible();
+});

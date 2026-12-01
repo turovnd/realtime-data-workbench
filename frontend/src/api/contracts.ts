@@ -145,7 +145,11 @@ export type Adapter = {
   analyze: (id: string, identity: string) => Promise<FeedbackRecord>;
   snapshot: (signal?: AbortSignal) => Promise<Snapshot>;
   simulate: () => Promise<void>;
-  backfill: (ids: string[], config: ConfigVersion) => Promise<void>;
+  backfill: (
+    ids: string[],
+    config: ConfigVersion,
+    identity?: string
+  ) => Promise<void>;
   retry: (id: string) => Promise<void>;
   cancel: (id: string) => Promise<void>;
   mode: Snapshot["mode"];

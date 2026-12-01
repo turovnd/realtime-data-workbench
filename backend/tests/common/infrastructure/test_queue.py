@@ -104,7 +104,7 @@ async def test_replayed_submission_redispatches_same_job_and_terminal_replay_doe
         assert publisher.jobs == [job_id, job_id]
 
 
-async def test_demo_dispatches_only_committed_deterministic_seed_jobs(
+async def test_opening_demo_never_dispatches_prepared_examples(
     database: AsyncEngine,
 ) -> None:
     publisher = CheckedPublisher(database)
@@ -112,10 +112,11 @@ async def test_demo_dispatches_only_committed_deterministic_seed_jobs(
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post("/api/auth/demo", json={})
     assert response.status_code == 200
-    assert len(publisher.jobs) == len(set(publisher.jobs)) == 24
+    assert publisher.jobs == []
     async with session_scope(database) as session:
         jobs = list(await session.scalars(select(AnalysisJob)))
-    assert {job.id for job in jobs} == set(publisher.jobs)
+    assert len(jobs) == 24
+    assert {job.attempts for job in jobs} == {0}
     assert {job.provider for job in jobs} == {"deterministic-rules/1"}
     assert {job.workspace_id for job in jobs} == {response.json()["workspace_id"]}
 

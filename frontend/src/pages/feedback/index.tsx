@@ -63,19 +63,22 @@ export const FeedbackPage = () => {
     rows,
     JSON.stringify([filters.search, filters.status, filters.topic])
   );
-  const eligible = rows.filter(
-    record =>
-      selection.selected.has(record.id) &&
-      !record.jobs.some(job => job.config === "v2") &&
-      currentJob(record)?.status === "succeeded"
-  );
+  const selected = rows.filter(record => selection.selected.has(record.id));
+  const hasActiveAnalysis = selected.some(record => {
+    const status = currentJob(record)?.status;
+    return status === "queued" || status === "leased";
+  });
+  const selectionHint = hasActiveAnalysis
+    ? "Some selected messages are being analyzed. Wait for them or clear the selection."
+    : selected.length !== selection.selected.size
+      ? "The list changed. Clear the selection and select the messages again."
+      : undefined;
   const filtered =
     !!filters.search || filters.status !== "all" || filters.topic !== "all";
 
   const analyze = () =>
     analysis.analyze(
-      eligible.map(record => record.id),
-      "v2",
+      selected.map(record => record.id),
       selection.clear
     );
 
@@ -156,10 +159,16 @@ export const FeedbackPage = () => {
           <span className="text-sm font-medium">
             {selection.selected.size} selected
           </span>
+          {selectionHint && (
+            <span className="text-sm text-muted-foreground">
+              {selectionHint}
+            </span>
+          )}
           <Button
             size="sm"
             disabled={
-              !eligible.length ||
+              !selected.length ||
+              !!selectionHint ||
               analysis.pending ||
               !state.online ||
               state.mode === "browser-demo"
@@ -173,7 +182,7 @@ export const FeedbackPage = () => {
             )}
             {analysis.pending
               ? "Starting…"
-              : `Analyze selected (${eligible.length})`}
+              : `Analyze selected (${selected.length})`}
           </Button>
           <Button variant="ghost" size="sm" onClick={selection.clear}>
             <X data-icon="inline-start" />

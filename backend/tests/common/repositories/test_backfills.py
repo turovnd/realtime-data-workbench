@@ -80,15 +80,16 @@ async def test_activity_keeps_exact_original_result_beyond_recent_history_window
             select(Feedback.id).where(Feedback.workspace_id == foreign)
         )
         assert foreign_id
-        assert await session.run_sync(batch_items, foreign, [record_id], "v2") == []
+        job_ids = [before.items[0].job.id]
+        assert await session.run_sync(batch_items, foreign, [record_id], job_ids) == []
         assert (
-            await session.run_sync(batch_items, "test", [record_id, foreign_id], "v2")
+            await session.run_sync(batch_items, "test", [record_id, foreign_id], job_ids)
             == before.items
         )
-        missing_version = await session.run_sync(batch_items, foreign, [foreign_id], "v2")
+        missing_version = await session.run_sync(batch_items, foreign, [foreign_id], job_ids)
         assert len(missing_version) == 1
         assert missing_version[0].job is None and missing_version[0].output is None
         with pytest.raises(ValueError, match="50"):
-            await session.run_sync(batch_items, "test", [record_id] * 51, "v2")
+            await session.run_sync(batch_items, "test", [record_id] * 51, job_ids)
     with pytest.raises(NotFoundError):
         await run_transaction(database, backfill_page, foreign, batch_id)
