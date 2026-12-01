@@ -52,7 +52,9 @@ Polling pauses after request errors while already loaded data remains visible. T
 
 The demo contains 24 different synthetic messages with context, customer impact and prepared takeaways. Backend fixtures live in `backend/common/fixtures/feedback.json`; the browser-only preview keeps a matching copy in `frontend/src/api/demo/samples.json`. A regression check prevents the two copies from drifting. This keeps both applications self-contained at build time.
 
-Prepared results are visibly labelled. Live analysis is an explicit action and uses the same validated OpenRouter path as submitted feedback.
+The demo session, messages and prepared results commit together before the inbox opens. No queue delivery or model call is required to populate the examples. Prepared results are visibly labelled. Live analysis is an explicit action and uses the same validated OpenRouter path as submitted feedback.
+
+Opening a workspace used to enqueue a job for each of the 24 examples. On PostgreSQL 17, five warm local requests to the demo endpoint at commit `195d611` each issued 142 database statements. Inserting the same examples and their stored takeaways together reduced that count to 20 per request. Median local response time was 75 ms before and 18 ms after. Both measurements used the FastAPI ASGI transport, one client, the same database and queue publishing disabled. They exclude internet latency, hosted cold starts and worker execution.
 
 ## Bounds and tradeoffs
 

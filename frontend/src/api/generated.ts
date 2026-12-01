@@ -846,7 +846,7 @@ export class Api<
 > extends HttpClient<SecurityDataType> {
   api = {
     /**
-     * @description Creates a temporary workspace and a revocable 24-hour bearer token. Seeds 24 synthetic records with deterministic jobs, even when live provider tests are configured. Limited to 20 auth requests per IP per 15 minutes. Send an empty JSON object.
+     * @description Creates a temporary workspace and a revocable 24-hour bearer token. Seeds 24 synthetic records with prepared examples. No provider calls are made. Limited to 20 auth requests per IP per 15 minutes. Send an empty JSON object.
      *
      * @tags Authentication
      * @name CreateDemoSession

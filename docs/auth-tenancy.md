@@ -12,7 +12,7 @@ Protected routes require `Authorization: Bearer <token>`. Logout revokes the ser
 
 ## Workspace ownership
 
-An anonymous demo receives 24 synthetic feedback messages and deterministic jobs. An account starts with an empty workspace and can request bounded synthetic batches. Inputs, jobs, result versions, feed views and backfills are scoped to that workspace.
+An anonymous demo receives 24 synthetic feedback messages and their prepared analyses in the same transaction. An account starts with an empty workspace and can request bounded synthetic batches. Inputs, jobs, result versions, feed views and backfills are scoped to that workspace.
 
 Anonymous work expires after 24 hours through bounded cleanup. Account data is excluded from demo cleanup; its sessions still expire. Neither session expiry nor logout claims to delete retained account data.
 

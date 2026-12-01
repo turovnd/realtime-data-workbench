@@ -76,7 +76,7 @@ export const useAuthForm = (register: boolean) => {
     accountPending: mutation.isPending && !demo,
     demoPending: mutation.isPending && demo,
     accountError: !demo ? mutation.error?.message : undefined,
-    demoError: demo ? mutation.error?.message : undefined,
+    demoError: demo ? mutation.error : null,
   };
 };
 

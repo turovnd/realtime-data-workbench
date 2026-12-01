@@ -6,7 +6,7 @@ from common.repositories.rate_limits import limit_auth
 from common.repositories.sessions import logout
 from common.schemas.auth import Credentials, Identity, SessionResult
 from common.schemas.common import EmptyRequest, OkResponse
-from modules.api.dependencies import Database, Dispatcher, Person, Token
+from modules.api.dependencies import Database, Person, Token
 from modules.api.routers.responses import errors
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -26,8 +26,8 @@ async def admission(request: Request, database: Database, email: str | None = No
     summary="Open an isolated synthetic demo",
     description=(
         "Creates a temporary workspace and a revocable 24-hour bearer token. Seeds "
-        "24 synthetic records with deterministic jobs, even when live provider "
-        "tests are configured. Limited to 20 auth requests per IP per 15 minutes. "
+        "24 synthetic records with prepared examples. No provider calls are made. "
+        "Limited to 20 auth requests per IP per 15 minutes. "
         "Send an empty JSON object."
     ),
     responses=errors(403, 409, 413, 429),
@@ -35,13 +35,10 @@ async def admission(request: Request, database: Database, email: str | None = No
 async def demo(
     request: Request,
     database: Database,
-    dispatcher: Dispatcher,
     _body: EmptyRequest | None = None,
 ) -> SessionResult:
     await admission(request, database)
-    result = await create_demo(database)
-    await dispatcher.notify(result.workspace_id)
-    return result
+    return await run_transaction(database, create_demo)
 
 
 @router.post(

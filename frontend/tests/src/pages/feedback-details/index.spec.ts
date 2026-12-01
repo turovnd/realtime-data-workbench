@@ -94,3 +94,31 @@ test("saved feedback remains readable offline while changes are disabled", async
     page.getByText("Connect the API to run AI analysis.", { exact: true })
   ).toBeVisible();
 });
+
+test("copies the takeaway with its displayed evidence and sample attribution", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await enterDemo(page);
+  await feedbackLinks(page).first().click();
+
+  const result = page.getByRole("region", { name: "Analysis result" });
+  await expect(result.locator("blockquote").first()).toBeVisible();
+  const quotes = await result.locator("blockquote").allTextContents();
+  await result.getByRole("button", { name: "Copy takeaway" }).click();
+
+  await expect(result.getByRole("status")).toHaveText(
+    "Copied with supporting quotes."
+  );
+  const note = await page.evaluate(() => navigator.clipboard.readText());
+  expect(note).toContain("Feedback #24 · Sample analysis");
+  expect(note).toContain(
+    await result
+      .getByRole("heading", { name: "Key takeaway" })
+      .locator("..")
+      .locator("p")
+      .innerText()
+  );
+  for (const quote of quotes) expect(note).toContain(quote);
+});
