@@ -15,8 +15,11 @@ from common.db import migration_config
 from common.infrastructure.database import run_transaction
 from common.infrastructure.deterministic import generate_demo
 from common.logic.analysis import start_analysis
+from common.logic.backfill_details import backfill_page
+from common.logic.backfills import start_backfill
 from common.repositories.inspection import snapshot
 from common.schemas.analysis import AnalysisInput
+from common.schemas.backfills import BackfillInput
 from modules.worker.processing import process_one
 
 pytestmark = pytest.mark.integration
@@ -348,3 +351,48 @@ async def test_upgrade_preserves_jobs_reused_across_existing_groups(
         mapped = list(await conn.scalars(text("SELECT job_ids FROM backfills ORDER BY id")))
         original = await conn.scalar(text("SELECT id FROM jobs WHERE config = 'v2'"))
     assert mapped == [[original], [original]]
+
+
+async def test_old_writer_commits_after_migration_before_new_api_takes_over(
+    migration_database: AsyncEngine,
+) -> None:
+    await upgrade(migration_database, "0001")
+    await seed_legacy(migration_database)
+    await upgrade(migration_database)
+
+    async with migration_database.begin() as conn:
+        # The old writer first inserts the group, then jobs for records needing work.
+        # "record" already has a v2 job in the fixture; the new group reuses it.
+        await conn.execute(
+            text("""
+            INSERT INTO feedback(id, workspace_id, identity, sequence, text, channel, ingested_at)
+            VALUES ('second', 'test', 'second', 2, 'The monthly export failed.', 'Support', now())
+        """)
+        )
+        await conn.execute(
+            text("""
+            INSERT INTO backfills(id, workspace_id, config, record_ids, watermark, cancelled)
+            VALUES ('rolling', 'test', 'v2', '["record", "second"]', 2, false)
+        """)
+        )
+        await conn.execute(
+            text("""
+            INSERT INTO jobs(id, workspace_id, record_id, config, run, origin, provider,
+                             batch_id, status, attempts, fence, available_at)
+            VALUES ('second-job', 'test', 'second', 'v2', 1, 'backfill', 'deterministic-rules/1',
+                    'rolling', 'queued', 0, 0, now())
+        """)
+        )
+    assert await process_one(migration_database)
+    original = await run_transaction(migration_database, backfill_page, "test", "rolling")
+    assert original.batch.completed == 2
+    assert {item.job.id for item in original.items if item.job} == {"job-v2", "second-job"}
+
+    request = BackfillInput(identity=uuid4(), record_ids=["record", "second"])
+    group = await run_transaction(migration_database, start_backfill, request)
+    assert await process_one(migration_database)
+    assert await process_one(migration_database)
+    current = await run_transaction(migration_database, backfill_page, "test", group)
+    assert current.batch.completed == 2
+    assert {item.job.run for item in current.items if item.job} == {2, 3}
+    assert await run_transaction(migration_database, backfill_page, "test", "rolling") == original

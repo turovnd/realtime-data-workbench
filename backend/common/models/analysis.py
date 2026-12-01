@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,7 +31,9 @@ class AnalysisBatch(Base):
     config: Mapped[Config] = mapped_column(String, nullable=False)
     request_identity: Mapped[str | None] = mapped_column(String)
     record_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
-    job_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    job_ids: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::json")
+    )
     watermark: Mapped[int] = mapped_column(Integer, nullable=False)
     cancelled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
