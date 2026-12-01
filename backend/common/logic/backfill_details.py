@@ -34,9 +34,7 @@ def backfill_page(
         before = batch.view.watermark + 1
     selected = views.page_ids(session, workspace_id, view.record_ids, before, limit)
     page = selected[:limit]
-    items = backfills.batch_items(
-        session, workspace_id, [row[0] for row in page], batch.view.config
-    )
+    items = backfills.batch_items(session, workspace_id, [row[0] for row in page], batch.job_ids)
     return BatchPage(
         batch=batch.view,
         items=items,

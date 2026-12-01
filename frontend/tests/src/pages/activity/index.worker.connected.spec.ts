@@ -152,5 +152,21 @@ test("selected feedback is processed by the worker and its persisted result open
     .click();
   await expect(page).toHaveURL(new RegExp(`/feedback/${record.id}$`));
   await expect(page.getByText(output!.summary, { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back to feedback" }).click();
+  await page
+    .getByRole("checkbox", {
+      name: `Select feedback ${record.sequence}`,
+      exact: true,
+    })
+    .check();
+  const nextAdmission = page.waitForResponse(
+    response =>
+      new URL(response.url()).pathname === "/api/backfills" &&
+      response.request().method() === "POST"
+  );
+  await analyze.click();
+  const repeat = await nextAdmission;
+  expect(repeat.ok()).toBe(true);
+  expect((await repeat.json()).id).not.toBe(batch.id);
   await logout(page);
 });

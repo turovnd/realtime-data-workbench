@@ -17,7 +17,7 @@ FastAPI exposes generated OpenAPI at `/openapi.json`. Swagger assets are served 
 | `GET /api/activity`                               | Paginated automatic, individual and grouped analyses with exact results. | Bearer          |
 | `GET /api/status`                                 | Current counts, sequence, provider and backfill status.                  | Bearer          |
 | `POST /api/simulations`                           | Finite synthetic batch with idempotent request identity.                 | Bearer          |
-| `POST /api/backfills`                             | Freeze selected IDs and enqueue a fixed configuration.                   | Bearer          |
+| `POST /api/backfills`                             | Start or replay analysis for a fixed selection.                   | Bearer          |
 | `GET /api/backfills/{batch_id}`                   | Read a paginated selection and results from one run.                     | Bearer          |
 | `POST /api/backfills/{batch_id}/cancel`           | Cancel unfinished work without removing completed results.               | Bearer          |
 | `POST /api/jobs/{job_id}/retry`                   | Retry an eligible failed job within its lifetime budget.                 | Bearer          |
@@ -52,7 +52,7 @@ Each view contains at most the latest 6,000 activities. `total` counts that read
 
 `GET /api/backfills/{batch_id}` reads the selected messages and historical results for one workspace-owned run. It accepts `limit` (1–50, default 10) and an opaque `cursor`, returning `{ batch, items, next_cursor }`. Each item includes record ID, sequence, original text, channel, the selected historical job or `null`, and its exact output or `null`.
 
-The result is tied to that batch's selected processing version, including a completed version reused by a later batch. A newer per-record AI analysis cannot replace the historical result or status shown here. Failed or cancelled work never substitutes an unrelated newer result.
+For a new group run, submit a fresh UUID as `identity` to `POST /api/backfills`. Retrying the same selection and key returns the original group. A changed selection with the same key or a selected record already in progress returns 409. Clients omitting the key retain one-time configuration backfill behavior. Each batch stores the exact job IDs for its selection, including results reused by older batches. A newer per-record AI analysis cannot replace the historical result or status shown here. Failed or cancelled work never substitutes an unrelated newer result.
 
 Selection membership stays fixed while current status can update. Pages use descending sequence keysets with SQL limits. Cursors bind workspace and batch, expire after ten minutes and share the 20-view workspace bound. Authentication failures return 401; missing or foreign batches return 404; invalid, pruned or cross-scope cursors return 400; expired cursors return 410; invalid limits return 422. Reading details never queues work or calls a model.
 

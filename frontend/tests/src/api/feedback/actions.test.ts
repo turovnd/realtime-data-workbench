@@ -25,6 +25,7 @@ describe("selected feedback analysis", () => {
     const selection = {
       ids: ["feedback-first"],
       config: "v2" as const,
+      identity: "batch-request",
       token: activeSession.token,
     };
 
@@ -55,6 +56,7 @@ describe("selected feedback analysis", () => {
     const selection = {
       ids: ["feedback-1", "feedback-2"],
       config: "v2" as const,
+      identity: "batch-request",
       token: activeSession.token,
     };
 
@@ -68,7 +70,8 @@ describe("selected feedback analysis", () => {
 
     expect(backfill).toHaveBeenCalledExactlyOnceWith(
       ["feedback-1", "feedback-2"],
-      "v2"
+      "v2",
+      "batch-request"
     );
   });
 });

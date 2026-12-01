@@ -1,8 +1,8 @@
+import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { getSession } from "../auth";
 import { adapter } from "../client";
-import type { ConfigVersion } from "../contracts";
 
 import { createFeedbackActions } from "./actions";
 
@@ -16,6 +16,10 @@ export const useAnalyzeSelection = () => {
   const client = useQueryClient();
   const workspace = getSession()?.workspace_id;
 
+  const pendingRequest = useRef<{ selection: string; identity: string } | null>(
+    null
+  );
+
   const mutation = useMutation({
     mutationFn: actions.analyzeSelection,
     onSuccess: async (_, submission) => {
@@ -23,6 +27,7 @@ export const useAnalyzeSelection = () => {
         return;
       }
 
+      pendingRequest.current = null;
       await Promise.all([
         client.invalidateQueries({ queryKey: ["feedback", workspace] }),
         client.invalidateQueries({ queryKey: ["feedback-status", workspace] }),
@@ -32,12 +37,20 @@ export const useAnalyzeSelection = () => {
     },
   });
 
-  const analyze = (
-    ids: string[],
-    config: ConfigVersion,
-    onSuccess: () => void
-  ) => {
-    mutation.mutate({ ids, config, token: getSession()?.token }, { onSuccess });
+  const analyze = (ids: string[], onSuccess: () => void) => {
+    const selection = JSON.stringify([workspace, [...ids].sort()]);
+    if (pendingRequest.current?.selection !== selection) {
+      pendingRequest.current = { selection, identity: crypto.randomUUID() };
+    }
+    mutation.mutate(
+      {
+        ids,
+        config: "v2",
+        identity: pendingRequest.current.identity,
+        token: getSession()?.token,
+      },
+      { onSuccess }
+    );
   };
 
   return { analyze, pending: mutation.isPending, error: mutation.error };

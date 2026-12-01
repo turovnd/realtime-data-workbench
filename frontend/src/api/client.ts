@@ -73,8 +73,8 @@ export const createHttpAdapter = (): FeedAdapter => ({
       count: 12,
     });
   },
-  backfill: async (ids, config) => {
-    await api.api.createBackfill({ record_ids: ids, config });
+  backfill: async (ids, config, identity) => {
+    await api.api.createBackfill({ record_ids: ids, config, identity });
   },
   retry: async id => {
     await api.api.retryEnrichment({ jobId: encodeURIComponent(id) }, {});

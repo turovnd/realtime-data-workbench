@@ -151,7 +151,7 @@ async def test_fresh_upgrade_check_and_safe_empty_downgrade(
     migration_database: AsyncEngine,
 ) -> None:
     await upgrade(migration_database)
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
     async with migration_database.begin() as connection:
         await connection.run_sync(lambda sync: command.check(migration_config(sync)))
     await upgrade(migration_database)
@@ -160,7 +160,7 @@ async def test_fresh_upgrade_check_and_safe_empty_downgrade(
     await downgrade(migration_database, "base")
     assert await current_revision(migration_database) is None
     await upgrade(migration_database)
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
 
 
 @pytest.mark.parametrize("unversioned", [False, True])
@@ -217,7 +217,7 @@ async def test_legacy_history_survives_upgrade_and_next_run(
     await assert_immutable(migration_database)
     with pytest.raises(RuntimeError, match="Cannot downgrade"):
         await downgrade(migration_database, "0001")
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
     assert len((await run_transaction(migration_database, snapshot)).records[0].outputs) == 3
 
 
@@ -227,7 +227,7 @@ async def test_current_unversioned_adoption_preserves_all_rows(
 ) -> None:
     await upgrade(migration_database, "0001")
     await seed_legacy(migration_database)
-    await upgrade(migration_database)
+    await upgrade(migration_database, "0002")
     if standalone_indexes:
         async with migration_database.begin() as connection:
             for table, name, columns in (
@@ -242,7 +242,7 @@ async def test_current_unversioned_adoption_preserves_all_rows(
     with pytest.raises(RuntimeError, match="explicit validated adoption"):
         await upgrade(migration_database)
     await upgrade(migration_database, adopt=True)
-    assert await current_revision(migration_database) == "0002"
+    assert await current_revision(migration_database) == "0003"
     assert await stored_rows(migration_database) == before
     await assert_immutable(migration_database)
     async with migration_database.begin() as connection:
@@ -257,7 +257,7 @@ async def test_current_unversioned_adoption_preserves_all_rows(
 async def test_adoption_rejects_drift_without_stamping(
     migration_database: AsyncEngine, change: str
 ) -> None:
-    await upgrade(migration_database)
+    await upgrade(migration_database, "0002")
     await remove_version(migration_database)
     async with migration_database.begin() as connection:
         if change == "partial":
@@ -323,4 +323,28 @@ async def test_migration_command_uses_the_direct_url_instead_of_runtime_pool(
     monkeypatch.setenv("WORKBENCH_DATABASE_URL", "postgresql://unreachable.invalid/runtime")
     monkeypatch.setenv("WORKBENCH_MIGRATION_DATABASE_URL", direct_url)
     await asyncio.to_thread(command.upgrade, migration_config(), "head")
-    assert await current_revision(database) == "0002"
+    assert await current_revision(database) == "0003"
+
+
+async def test_upgrade_preserves_jobs_reused_across_existing_groups(
+    migration_database: AsyncEngine,
+) -> None:
+    await upgrade(migration_database, "0001")
+    await seed_legacy(migration_database)
+    await upgrade(migration_database, "0002")
+    async with migration_database.begin() as conn:
+        for batch_id in ("owner", "later"):
+            await conn.execute(
+                text("""
+                INSERT INTO backfills(id, workspace_id, config, record_ids, watermark, cancelled)
+                VALUES (:id, 'test', 'v2', '["record"]', 1, false)
+            """),
+                {"id": batch_id},
+            )
+        await conn.execute(text("UPDATE jobs SET batch_id = 'owner' WHERE config = 'v2'"))
+
+    await upgrade(migration_database)
+    async with migration_database.connect() as conn:
+        mapped = list(await conn.scalars(text("SELECT job_ids FROM backfills ORDER BY id")))
+        original = await conn.scalar(text("SELECT id FROM jobs WHERE config = 'v2'"))
+    assert mapped == [[original], [original]]
