@@ -17,6 +17,8 @@ In this recorded demo, the dashboard still has the data. The failure affects the
 
 Prepared examples carry the **Sample analysis** label and are available as soon as the workspace opens. **Analyze with AI** and new feedback submissions use OpenRouter. If a live request fails, its status and earlier results stay visible.
 
+On three fresh messages, the model quoted the customer accurately in all three. Two summaries still added unsupported implications. The [evaluation report](docs/ai-evaluation.md) includes the messages, expected labels and unedited outputs.
+
 ## Scope
 
 - Add and search feedback; filter by topic or processing status.
@@ -33,7 +35,7 @@ The MVP supports feedback review. It does not ingest a real customer inbox, deci
 - **History is retained.** Reanalysis creates a new run. Retrying an uncertain submission with the same identity does not create a duplicate run.
 - **Polling keeps the MVP simple.** Updates are periodic. Saved cursor views keep new arrivals from shifting a list while someone is reviewing it.
 
-External model calls can repeat after an interrupted attempt; exactly-once billing is not guaranteed. Missed queue publication is repaired by a scheduled scan, so this recovery path can take roughly 30 minutes. See [architecture](docs/architecture.md) and [AI evaluation](docs/ai-evaluation.md).
+External model calls can repeat after an interrupted attempt; exactly-once billing is not guaranteed. Missed queue publication is repaired by a scheduled scan, so this recovery path can take roughly 30 minutes. See [architecture](docs/architecture.md) for the processing limits.
 
 ## Run locally
 
