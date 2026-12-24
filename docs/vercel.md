@@ -26,7 +26,9 @@ Connect production and preview to separate Neon branches. Do not give a preview 
 
 The private `feedback-analysis` subscriber processes durable job IDs. Queue redelivery is at least once; PostgreSQL owns attempt counts, leases and accepted results. Publication happens after the database commit and has a short timeout.
 
-The `feedback-maintenance` subscriber repairs missed publications, expired leases and retention every 30 minutes. It processes bounded pages and publishes continuation messages when needed. With healthy infrastructure, this repair path can take roughly 31 minutes including schedule jitter. It is not an analysis completion SLA.
+The `feedback-maintenance` subscriber repairs missed publications, expired leases and retention every 30 minutes. It processes bounded pages and publishes continuation messages when needed. With healthy infrastructure, this repair path can take roughly 31 minutes on Pro and 45 minutes on Hobby, including schedule jitter. It is not an analysis completion SLA.
+
+The schedule sets no `jitter`, so the plan default applies: 1 minute on Pro, 15 minutes on Hobby. Do not add a lower value: Hobby accepts only 15 and deletes schedules below it on a downgrade.
 
 No continuously running hosted worker is needed. Idle database suspension reduces compute use, but scheduled scans and open browser tabs wake the database. Neon quotas, Vercel usage and OpenRouter billing are separate; no fixed monthly cost is assumed.
 

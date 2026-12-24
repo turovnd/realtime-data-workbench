@@ -35,7 +35,7 @@ The MVP supports feedback review. It does not ingest a real customer inbox, deci
 - **History is retained.** Reanalysis creates a new run. Retrying an uncertain submission with the same identity does not create a duplicate run.
 - **Polling keeps the MVP simple.** Updates are periodic. Saved cursor views keep new arrivals from shifting a list while someone is reviewing it.
 
-External model calls can repeat after an interrupted attempt; exactly-once billing is not guaranteed. Missed queue publication is repaired by a scheduled scan, so this recovery path can take roughly 30 minutes. See [architecture](docs/architecture.md) for the processing limits.
+External model calls can repeat after an interrupted attempt; exactly-once billing is not guaranteed. Missed queue publication is repaired by a scheduled scan, so this recovery path can take roughly 30 to 45 minutes, depending on the Vercel plan. See [architecture](docs/architecture.md) for the processing limits.
 
 ## Run locally
 
