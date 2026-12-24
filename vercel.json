@@ -92,7 +92,6 @@
   "schedules": {
     "feedback-recovery": {
       "schedule": "*/30 * * * *",
-      "jitter": 1,
       "topic": "feedback-maintenance"
     }
   }
